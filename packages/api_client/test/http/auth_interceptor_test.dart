@@ -70,6 +70,45 @@ void main() {
     verifyNever(() => tokenStorage.readTokenSnapshot());
   });
 
+  test(
+      'authenticates vehicle enrollment and keeps signup ride categories public',
+      () async {
+    final driver = _session(
+      'A',
+      role: 'driver',
+      accessVersion: 1,
+      refreshVersion: 1,
+    );
+    when(() => tokenStorage.readTokenSnapshot())
+        .thenAnswer((_) async => driver);
+    adapter.responder = (options, _) async {
+      if (options.path == '/providers/me/ride-categories' &&
+          options.headers['Authorization'] != 'Bearer ${driver.accessToken}') {
+        return _jsonResponse(401, '{"success":false}');
+      }
+      return _jsonResponse(
+        200,
+        '{"success":true,"data":[{"id":"regular-id","slug":"regular",'
+        '"name":"Regular","description":null,"isActive":true}]}',
+      );
+    };
+
+    final categories =
+        await ProviderVehicleService(dio).listActiveRideCategories();
+    expect(categories.single.slug, 'regular');
+    await dio
+        .get('/ride-categories', queryParameters: {'regionId': 'region-1'});
+
+    expect(
+      adapter.paths,
+      ['/providers/me/ride-categories', '/ride-categories'],
+    );
+    expect(
+      adapter.authorizationHeaders,
+      ['Bearer ${driver.accessToken}', null],
+    );
+  });
+
   test('allows registration legal documents without an access token', () async {
     await dio.get(
       '/legal/required',
@@ -379,25 +418,26 @@ ResponseBody _jsonResponse(int status, String body) => ResponseBody.fromString(
 
 AuthTokenSnapshot _session(
   String account, {
+  String role = 'client',
   required int? accessVersion,
   required int refreshVersion,
 }) {
   final subject = 'auth-root-$account';
-  final roleAccountId = 'client-account-$account';
+  final roleAccountId = '$role-account-$account';
   final sid = 'session-$account';
   return AuthTokenSnapshot(
     accessToken: accessVersion == null
         ? null
         : _jwt(
             subject: subject,
-            role: 'client',
+            role: role,
             roleAccountId: roleAccountId,
             sid: sid,
             marker: 'access-$accessVersion',
           ),
     refreshToken: _jwt(
       subject: subject,
-      role: 'client',
+      role: role,
       roleAccountId: roleAccountId,
       sid: sid,
       marker: 'refresh-$refreshVersion',

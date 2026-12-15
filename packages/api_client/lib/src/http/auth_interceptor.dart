@@ -98,11 +98,8 @@ class AuthInterceptor extends Interceptor {
     // before the user has authenticated. Marked @Public() on the backend
     // — keep this list aligned.
     '/categories',
-    // Ride categories are read during DRIVER registration (tier picker) and
-    // the client booking sheet — both before/without auth. Marked @Public()
-    // on the backend. NB: this does NOT overlap '/categories' above —
-    // '/ride-categories'.contains('/categories') is false (preceding char is
-    // '-', not '/'), so it needs its own entry.
+    // The public ride-category catalogue serves registration and booking.
+    // Drivers load their own enrollment categories through an authenticated route.
     '/ride-categories',
     // Regions are read during PROVIDER registration (home-region picker)
     // before the user has authenticated. Marked @Public() on the backend
@@ -113,7 +110,14 @@ class AuthInterceptor extends Interceptor {
   };
 
   bool _isPublic(String path) {
-    return _publicPaths.any((p) => path.contains(p));
+    final uriPath = Uri.tryParse(path)?.path;
+    if (uriPath == null) return false;
+
+    final route = uriPath.startsWith('/v1/') ? uriPath.substring(3) : uriPath;
+    return _publicPaths.any((publicPath) {
+      if (publicPath.endsWith('/')) return route.startsWith(publicPath);
+      return route == publicPath || route.startsWith('$publicPath/');
+    });
   }
 
   @override

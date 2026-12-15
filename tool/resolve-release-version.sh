@@ -24,8 +24,8 @@ case "$APP" in
     LOCAL_BUILD_NUMBER_FLOOR=53
     ;;
   provider)
-    APPROVED_MARKETING_VERSION=1.4.20
-    LOCAL_BUILD_NUMBER_FLOOR=53
+    APPROVED_MARKETING_VERSION=1.4.21
+    LOCAL_BUILD_NUMBER_FLOOR=54
     ;;
 esac
 # Builds through each app's floor are occupied by retained release artifacts,
